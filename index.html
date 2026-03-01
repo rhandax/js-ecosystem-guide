@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Node.js エコシステム 完全ガイド</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #f0c040;
+    --accent2: #40c0f0;
+    --accent3: #f04060;
+    --text: #e8e8e8;
+    --text-dim: #888;
+    --green: #40f090;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(240,192,64,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240,192,64,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; position: relative; z-index: 1; }
+  header { margin-bottom: 60px; border-left: 4px solid var(--accent); padding-left: 24px; }
+  header .label { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 4px; text-transform: uppercase; margin-bottom: 12px; }
+  header h1 { font-size: clamp(28px, 5vw, 48px); font-weight: 900; line-height: 1.1; letter-spacing: -1px; }
+  header h1 span { color: var(--accent); }
+  header p { margin-top: 16px; color: var(--text-dim); font-size: 15px; line-height: 1.7; }
+
+  .nav { display: flex; gap: 2px; margin-bottom: 32px; background: var(--surface); padding: 4px; border-radius: 6px; border: 1px solid var(--border); flex-wrap: wrap; }
+  .nav button { flex: 1; min-width: 80px; padding: 10px 12px; background: transparent; border: none; color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; font-size: 12px; cursor: pointer; border-radius: 4px; transition: all 0.2s; white-space: nowrap; }
+  .nav button:hover { color: var(--text); background: var(--surface2); }
+  .nav button.active { background: var(--accent); color: #000; font-weight: 600; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 28px; margin-bottom: 20px; position: relative; overflow: hidden; }
+  .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .card.yellow::before { background: var(--accent); }
+  .card.blue::before { background: var(--accent2); }
+  .card.red::before { background: var(--accent3); }
+  .card.green::before { background: var(--green); }
+
+  .card-header { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+  .card-icon { font-size: 32px; line-height: 1; flex-shrink: 0; }
+  .card-title-area h2 { font-size: 20px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .card-title-area .mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text-dim); }
+  .card p { color: #ccc; line-height: 1.8; font-size: 15px; margin-bottom: 16px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  .analogy { background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; padding: 16px 20px; margin: 16px 0; font-size: 14px; line-height: 1.7; }
+  .analogy .analogy-label { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 3px; margin-bottom: 8px; }
+
+  .code { background: #0a0a0a; border: 1px solid var(--border); border-radius: 6px; padding: 16px 20px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.8; overflow-x: auto; margin: 16px 0; white-space: pre; }
+  .code .comment { color: #555; }
+  .code .cmd { color: var(--accent); }
+  .code .str { color: var(--green); }
+  .code .key { color: var(--accent2); }
+
+  .diagram { background: #0a0a0a; border: 1px solid var(--border); border-radius: 8px; padding: 24px; margin: 20px 0; text-align: center; overflow-x: auto; }
+  .diagram-inner { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; min-width: 300px; }
+  .diagram-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .dbox { padding: 8px 16px; border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; border: 1px solid; }
+  .dbox.yellow { background: rgba(240,192,64,0.1); border-color: var(--accent); color: var(--accent); }
+  .dbox.blue { background: rgba(64,192,240,0.1); border-color: var(--accent2); color: var(--accent2); }
+  .dbox.green { background: rgba(64,240,144,0.1); border-color: var(--green); color: var(--green); }
+  .dbox.red { background: rgba(240,64,96,0.1); border-color: var(--accent3); color: var(--accent3); }
+  .dbox.gray { background: rgba(136,136,136,0.1); border-color: #444; color: #888; }
+  .darrow { color: #444; font-size: 18px; }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 14px; margin: 16px 0; }
+  .compare th { background: var(--surface2); padding: 10px 16px; text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--accent); letter-spacing: 1px; border-bottom: 2px solid var(--border); }
+  .compare td { padding: 12px 16px; border-bottom: 1px solid var(--border); line-height: 1.6; color: #ccc; }
+  .compare tr:hover td { background: rgba(255,255,255,0.02); }
+  .compare .mono-td { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--accent); }
+
+  .quiz-q { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px 28px; margin-bottom: 16px; }
+  .quiz-q .question { font-size: 16px; font-weight: 700; margin-bottom: 16px; line-height: 1.6; }
+  .quiz-options { display: grid; gap: 8px; }
+  .quiz-option { padding: 12px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 14px; color: var(--text); text-align: left; transition: all 0.2s; }
+  .quiz-option:hover { border-color: var(--accent); background: rgba(240,192,64,0.05); }
+  .quiz-option.correct { border-color: var(--green); background: rgba(64,240,144,0.1); color: var(--green); }
+  .quiz-option.wrong { border-color: var(--accent3); background: rgba(240,64,96,0.1); color: var(--accent3); }
+  .quiz-option.reveal-correct { border-color: var(--green); background: rgba(64,240,144,0.05); }
+  .quiz-feedback { display: none; margin-top: 12px; padding: 12px 16px; border-radius: 6px; font-size: 14px; line-height: 1.6; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(64,240,144,0.08); border: 1px solid rgba(64,240,144,0.2); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(240,64,96,0.08); border: 1px solid rgba(240,64,96,0.2); color: #f88; }
+
+  .ic { font-family: monospace; background: #0a0a0a; padding: 2px 8px; border-radius: 3px; }
+
+  footer { margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--border); text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-dim); letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="label">// JavaScript Ecosystem</div>
+    <h1>Node.js 周辺を<br><span>全部わかる</span>ガイド</h1>
+    <p>node / npm / pnpm / yarn / nvm / node_modules... なんとなく使ってるけど<br>ちゃんと説明できない、を解消する。</p>
+  </header>
+
+  <nav class="nav">
+    <button class="active" data-section="concepts">📖 概念</button>
+    <button data-section="flow">🔄 流れ</button>
+    <button data-section="commands">⌨️ コマンド</button>
+    <button data-section="compare">⚡ 比較</button>
+    <button data-section="quiz">🧠 クイズ</button>
+  </nav>
+
+  <!-- CONCEPTS -->
+  <div class="section active" id="section-concepts">
+
+    <div class="card yellow">
+      <div class="card-header">
+        <div class="card-icon">🟢</div>
+        <div class="card-title-area">
+          <h2>Node.js</h2>
+          <div class="mono">JavaScript ランタイム</div>
+        </div>
+      </div>
+      <p>もともと JavaScript はブラウザ上でしか動かなかった言語。<strong>Node.js は「ブラウザの外でも JavaScript を動かせるようにした環境」</strong>。サーバー処理、ファイル操作、コマンドラインツール、なんでもできる。</p>
+      <div class="analogy">
+        <div class="analogy-label">// アナロジー</div>
+        JavaScriptは「料理のレシピ」。ブラウザはキッチンの一つ。Node.jsは「別のキッチン」——同じレシピを、違う場所で調理できるようにした。
+      </div>
+      <div class="code"><span class="comment"># バージョン確認</span>
+<span class="cmd">node</span> --version
+<span class="comment">→ v20.12.0</span>
+
+<span class="comment"># JavaScriptファイルを実行</span>
+<span class="cmd">node</span> app.js</div>
+    </div>
+
+    <div class="card blue">
+      <div class="card-header">
+        <div class="card-icon">📦</div>
+        <div class="card-title-area">
+          <h2>npm</h2>
+          <div class="mono">Node Package Manager</div>
+        </div>
+      </div>
+      <p>Node.jsと一緒にインストールされる<strong>パッケージ管理ツール</strong>。「パッケージ」とは、誰かが作って公開した便利なコードのかたまり。npmを使えば、そのコードを一発でダウンロードして使える。</p>
+      <div class="analogy">
+        <div class="analogy-label">// アナロジー</div>
+        npmはApp Storeみたいなもの。世界中の開発者が作ったコード（アプリ）を、コマンド一発でインストールできる。RubyでいうGem、PythonでいうpipのNode版。
+      </div>
+      <div class="code"><span class="comment"># パッケージをインストール</span>
+<span class="cmd">npm</span> install react
+
+<span class="comment"># パッケージを削除</span>
+<span class="cmd">npm</span> uninstall react</div>
+    </div>
+
+    <div class="card green">
+      <div class="card-header">
+        <div class="card-icon">⚡</div>
+        <div class="card-title-area">
+          <h2>pnpm</h2>
+          <div class="mono">Performant npm</div>
+        </div>
+      </div>
+      <p>npmの「速くてディスク節約版」。やることはnpmとほぼ同じだが、<strong>ファイルの保存方法が賢くて速い</strong>。同じパッケージを複数プロジェクトで使う場合、1つしか実ファイルを持たずリンクで共有する（ハードリンク）。</p>
+      <div class="analogy">
+        <div class="analogy-label">// アナロジー</div>
+        npmが「本を毎回買う」なら、pnpmは「図書館の本にショートカットを作る」感じ。同じ内容の本は一冊だけ持って、各プロジェクトからはリンクで参照。
+      </div>
+      <div class="code"><span class="comment"># npmと同じコマンド体系で使える</span>
+<span class="cmd">pnpm</span> install
+<span class="cmd">pnpm</span> add react
+<span class="cmd">pnpm</span> remove react</div>
+    </div>
+
+    <div class="card yellow">
+      <div class="card-header">
+        <div class="card-icon">🧶</div>
+        <div class="card-title-area">
+          <h2>yarn</h2>
+          <div class="mono">Yet Another Resource Negotiator</div>
+        </div>
+      </div>
+      <p>Facebookが2016年に作ったパッケージマネージャー。当時のnpmが遅くて不安定だった問題を解決するために登場した。今はnpmもpnpmも十分速くなったため、<strong>新規プロジェクトではpnpmに押されているが、既存プロジェクトでは今も現役</strong>。</p>
+      <p>バージョンが大きく2系統ある。<strong>Yarn Classic（v1）</strong>はnpmに近いシンプルな構成。<strong>Yarn Berry（v2以降）</strong>はアーキテクチャを刷新した発展版で、<span class="ic">node_modules</span>すら使わない「PnP（Plug'n'Play）」モードも持つ。ただしYarn Berryは癖が強く、対応していないツールとの相性問題が起きることもある。</p>
+      <div class="analogy">
+        <div class="analogy-label">// アナロジー</div>
+        npmが「標準装備のカーナビ」なら、yarnは「後発の高機能カーナビ」。登場時は圧倒的に速かったが、標準側も追いついてきた。Yarn Berryは地図データの仕組みごと変えた「別物」に近い。
+      </div>
+      <div class="code"><span class="comment"># インストール</span>
+<span class="cmd">yarn</span> install   <span class="comment">または</span>  <span class="cmd">yarn</span>
+
+<span class="comment"># パッケージを追加 / 削除</span>
+<span class="cmd">yarn</span> add react
+<span class="cmd">yarn</span> add -D vite
+<span class="cmd">yarn</span> remove react
+
+<span class="comment"># scripts実行（runは省略可）</span>
+<span class="cmd">yarn</span> dev
+<span class="cmd">yarn</span> run build
+
+<span class="comment"># lock fileは yarn.lock に生成される</span></div>
+    </div>
+
+    <div class="card red">
+      <div class="card-header">
+        <div class="card-icon">🔀</div>
+        <div class="card-title-area">
+          <h2>nvm</h2>
+          <div class="mono">Node Version Manager</div>
+        </div>
+      </div>
+      <p><strong>Node.js自体のバージョンを切り替えるツール</strong>。プロジェクトAはNode 18、プロジェクトBはNode 20を使いたい、というときに、nvmがバージョンを管理・切り替えてくれる。</p>
+      <div class="analogy">
+        <div class="analogy-label">// アナロジー</div>
+        Rubyのrbenvやrvmと同じ概念。「このプロジェクトはこのバージョンで動かす」を管理するマネージャー。Node.jsそのものを管理する。
+      </div>
+      <div class="code"><span class="comment"># 使えるバージョンを確認</span>
+<span class="cmd">nvm</span> ls-remote
+
+<span class="comment"># バージョン20をインストール</span>
+<span class="cmd">nvm</span> install 20
+
+<span class="comment"># バージョン切り替え</span>
+<span class="cmd">nvm</span> use 20
+
+<span class="comment"># プロジェクトの.nvmrcに書くと自動で切り替わる</span>
+echo "20" > .nvmrc</div>
+    </div>
+
+    <div class="card yellow">
+      <div class="card-header">
+        <div class="card-icon">📁</div>
+        <div class="card-title-area">
+          <h2>node_modules</h2>
+          <div class="mono">インストール済みパッケージの置き場</div>
+        </div>
+      </div>
+      <p><span class="ic">npm install</span> や <span class="ic">pnpm install</span> を実行すると作られるフォルダ。<strong>インストールしたパッケージの実ファイルが全部ここに入る。</strong>とにかく重くて大きい（数百MB当たり前）。<span class="ic">.gitignore</span>に必ず入れる。</p>
+      <div class="analogy">
+        <div class="analogy-label">// アナロジー</div>
+        RubyのGemfile.lockに基づいてインストールされるgemの実体ファイルたち。ただしRubyはシステム共通の場所に入るが、node_modulesはプロジェクトごとに存在する。
+      </div>
+      <div class="code"><span class="comment"># .gitignoreに必ず書く</span>
+node_modules/
+
+<span class="comment"># 削除して再インストール</span>
+rm -rf node_modules
+<span class="cmd">npm</span> install</div>
+    </div>
+
+    <div class="card blue">
+      <div class="card-header">
+        <div class="card-icon">📋</div>
+        <div class="card-title-area">
+          <h2>package.json</h2>
+          <div class="mono">プロジェクトの設定ファイル</div>
+        </div>
+      </div>
+      <p>プロジェクトに必要なパッケージの一覧や、コマンドのショートカット（scripts）が書かれたファイル。<strong>RubyのGemfileに相当する</strong>。このファイルがあれば、<span class="ic">npm install</span>で必要なものが全部揃う。</p>
+      <div class="code">{
+  <span class="key">"name"</span>: "my-project",
+  <span class="key">"dependencies"</span>: {
+    <span class="comment">// 本番に必要なパッケージ</span>
+    <span class="key">"react"</span>: "^18.0.0"
+  },
+  <span class="key">"devDependencies"</span>: {
+    <span class="comment">// 開発時だけ必要なパッケージ</span>
+    <span class="key">"vite"</span>: "^5.0.0"
+  },
+  <span class="key">"scripts"</span>: {
+    <span class="key">"dev"</span>: "vite",
+    <span class="key">"build"</span>: "vite build"
+  }
+}</div>
+    </div>
+
+    <div class="card green">
+      <div class="card-header">
+        <div class="card-icon">🔒</div>
+        <div class="card-title-area">
+          <h2>package-lock.json / pnpm-lock.yaml / yarn.lock</h2>
+          <div class="mono">バージョンの完全固定ファイル</div>
+        </div>
+      </div>
+      <p><strong>RubyのGemfile.lockに相当</strong>。package.jsonは「react ^18」とおおまかに書くが、lock fileには「react 18.2.0を使った」と正確に記録される。これがあることで、別の環境でも全く同じバージョンを再現できる。<strong>必ずgitにコミットする。</strong></p>
+    </div>
+
+  </div>
+
+  <!-- FLOW -->
+  <div class="section" id="section-flow">
+
+    <div class="card yellow">
+      <div class="card-header">
+        <div class="card-icon">🗺️</div>
+        <div class="card-title-area">
+          <h2>全体の関係図</h2>
+          <div class="mono">どれが何を管理しているか</div>
+        </div>
+      </div>
+      <div class="diagram">
+        <div class="diagram-inner">
+          <div class="diagram-row"><div class="dbox red">nvm</div></div>
+          <div class="diagram-row"><div class="darrow">↓ 管理する</div></div>
+          <div class="diagram-row"><div class="dbox yellow">Node.js</div></div>
+          <div class="diagram-row"><div class="darrow">↓ 付属している</div></div>
+          <div class="diagram-row">
+            <div class="dbox blue">npm</div>
+            <div style="padding:0 8px;color:#444;">または</div>
+            <div class="dbox green">pnpm</div>
+            <div style="padding:0 8px;color:#444;">または</div>
+            <div class="dbox yellow">yarn</div>
+          </div>
+          <div class="diagram-row"><div class="darrow">↓ インストール先</div></div>
+          <div class="diagram-row"><div class="dbox gray">node_modules/</div></div>
+          <div class="diagram-row"><div class="darrow">↓ 一覧は</div></div>
+          <div class="diagram-row">
+            <div class="dbox blue">package.json</div>
+            <div style="padding:0 8px;color:#444;">+</div>
+            <div class="dbox gray">lock file</div>
+          </div>
+        </div>
+      </div>
+      <p><strong>nvm → Node.js → npm / pnpm / yarn → node_modules</strong> という階層になっている。nvmはNode.jsのバージョンを管理し、Node.jsにはnpmが付属。npmやpnpm、yarnがパッケージをインストールしてnode_modulesに入れる。</p>
+    </div>
+
+    <div class="card blue">
+      <div class="card-header">
+        <div class="card-icon">🚀</div>
+        <div class="card-title-area">
+          <h2>新しいプロジェクトに参加するときの流れ</h2>
+          <div class="mono">よくあるシナリオ</div>
+        </div>
+      </div>
+      <div class="code"><span class="comment"># 1. リポジトリをクローン</span>
+git clone git@github.com:xxx/project.git
+cd project
+
+<span class="comment"># 2. .nvmrcがあればNodeバージョンを合わせる</span>
+<span class="cmd">nvm</span> use
+
+<span class="comment"># 3. パッケージをインストール（node_modulesが生成される）</span>
+<span class="cmd">npm</span> install   <span class="comment"># または pnpm install / yarn install</span>
+
+<span class="comment"># 4. 開発サーバー起動</span>
+<span class="cmd">npm</span> run dev</div>
+      <div class="analogy">
+        <div class="analogy-label">// Rails と比較すると</div>
+        git clone → bundle install → rails server<br>
+        git clone → npm install → npm run dev<br><br>
+        bundle install ≒ npm install（Gemfile → package.json）
+      </div>
+    </div>
+
+    <div class="card green">
+      <div class="card-header">
+        <div class="card-icon">🔧</div>
+        <div class="card-title-area">
+          <h2>新規プロジェクトを作るときの流れ</h2>
+          <div class="mono">ゼロから始める場合</div>
+        </div>
+      </div>
+      <div class="code"><span class="comment"># 1. プロジェクトフォルダを作成</span>
+mkdir my-app &amp;&amp; cd my-app
+
+<span class="comment"># 2. package.jsonを作成</span>
+<span class="cmd">npm</span> init -y
+
+<span class="comment"># 3. パッケージを追加</span>
+<span class="cmd">npm</span> install react react-dom
+
+<span class="comment"># または最初からテンプレートで作るなら</span>
+<span class="cmd">npm</span> create vite@latest my-app</div>
+    </div>
+
+  </div>
+
+  <!-- COMMANDS -->
+  <div class="section" id="section-commands">
+
+    <div class="card yellow">
+      <div class="card-header">
+        <div class="card-icon">⌨️</div>
+        <div class="card-title-area">
+          <h2>よく使うコマンド早見表</h2>
+          <div class="mono">npm / pnpm / yarn</div>
+        </div>
+      </div>
+      <table class="compare">
+        <thead><tr><th>やること</th><th>npm</th><th>pnpm</th><th>yarn</th></tr></thead>
+        <tbody>
+          <tr><td>全パッケージをインストール</td><td class="mono-td">npm install</td><td class="mono-td">pnpm install</td><td class="mono-td">yarn install</td></tr>
+          <tr><td>パッケージを追加</td><td class="mono-td">npm install react</td><td class="mono-td">pnpm add react</td><td class="mono-td">yarn add react</td></tr>
+          <tr><td>開発用パッケージを追加</td><td class="mono-td">npm install -D vite</td><td class="mono-td">pnpm add -D vite</td><td class="mono-td">yarn add -D vite</td></tr>
+          <tr><td>パッケージを削除</td><td class="mono-td">npm uninstall react</td><td class="mono-td">pnpm remove react</td><td class="mono-td">yarn remove react</td></tr>
+          <tr><td>scriptsを実行</td><td class="mono-td">npm run dev</td><td class="mono-td">pnpm dev</td><td class="mono-td">yarn dev</td></tr>
+          <tr><td>グローバルにインストール</td><td class="mono-td">npm install -g xxx</td><td class="mono-td">pnpm add -g xxx</td><td class="mono-td">yarn global add xxx</td></tr>
+          <tr><td>パッケージを更新</td><td class="mono-td">npm update</td><td class="mono-td">pnpm update</td><td class="mono-td">yarn upgrade</td></tr>
+          <tr><td>インストール済みを確認</td><td class="mono-td">npm list</td><td class="mono-td">pnpm list</td><td class="mono-td">yarn list</td></tr>
+          <tr><td>lock file</td><td class="mono-td">package-lock.json</td><td class="mono-td">pnpm-lock.yaml</td><td class="mono-td">yarn.lock</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card blue">
+      <div class="card-header">
+        <div class="card-icon">🔀</div>
+        <div class="card-title-area">
+          <h2>nvm コマンド</h2>
+          <div class="mono">Node.jsバージョン管理</div>
+        </div>
+      </div>
+      <table class="compare">
+        <thead><tr><th>やること</th><th>コマンド</th></tr></thead>
+        <tbody>
+          <tr><td>インストール可能なバージョン一覧</td><td class="mono-td">nvm ls-remote --lts</td></tr>
+          <tr><td>特定バージョンをインストール</td><td class="mono-td">nvm install 20</td></tr>
+          <tr><td>バージョンを切り替え</td><td class="mono-td">nvm use 20</td></tr>
+          <tr><td>インストール済み一覧</td><td class="mono-td">nvm ls</td></tr>
+          <tr><td>デフォルトを設定</td><td class="mono-td">nvm alias default 20</td></tr>
+          <tr><td>.nvmrcに従って切り替え</td><td class="mono-td">nvm use</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card red">
+      <div class="card-header">
+        <div class="card-icon">🆚</div>
+        <div class="card-title-area">
+          <h2>npx って何？</h2>
+          <div class="mono">よく出てくるやつ</div>
+        </div>
+      </div>
+      <p><strong>npxはパッケージをインストールせずに実行するコマンド</strong>。一度しか使わないコマンドや、最新版を使いたいときに便利。npm v5.2から付属している。</p>
+      <div class="code"><span class="comment"># インストールせずに実行</span>
+<span class="cmd">npx</span> create-react-app my-app
+
+<span class="comment"># npm run と npx の違い</span>
+<span class="cmd">npm</span> run build    <span class="comment">← package.jsonのscriptsを実行</span>
+<span class="cmd">npx</span> tsc          <span class="comment">← node_modules内のバイナリを直接実行</span></div>
+    </div>
+
+  </div>
+
+  <!-- COMPARE -->
+  <div class="section" id="section-compare">
+
+    <div class="card yellow">
+      <div class="card-header">
+        <div class="card-icon">⚡</div>
+        <div class="card-title-area">
+          <h2>npm vs pnpm vs yarn</h2>
+          <div class="mono">パッケージマネージャー比較</div>
+        </div>
+      </div>
+      <table class="compare">
+        <thead><tr><th></th><th>npm</th><th>pnpm</th><th>yarn</th></tr></thead>
+        <tbody>
+          <tr><td>速度</td><td>普通</td><td>🟢 速い</td><td>速い</td></tr>
+          <tr><td>ディスク使用量</td><td>多い</td><td>🟢 少ない</td><td>普通</td></tr>
+          <tr><td>インストール不要</td><td>🟢 Node付属</td><td>別途必要</td><td>別途必要</td></tr>
+          <tr><td>モノレポ対応</td><td>△</td><td>🟢 強い</td><td>🟢 強い</td></tr>
+          <tr><td>学習コスト</td><td>🟢 低い</td><td>低い</td><td>やや高い（Berry）</td></tr>
+          <tr><td>lock file</td><td>package-lock.json</td><td>pnpm-lock.yaml</td><td>yarn.lock</td></tr>
+          <tr><td>オススメ場面</td><td>とりあえず</td><td>業務・速さ重視</td><td>既存PJの引き継ぎ</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px;">迷ったら <strong>pnpm</strong> を使っておけばほぼ間違いない。npmの上位互換として使える。</p>
+    </div>
+
+    <div class="card blue">
+      <div class="card-header">
+        <div class="card-icon">💎</div>
+        <div class="card-title-area">
+          <h2>Ruby（Rails）との対応表</h2>
+          <div class="mono">知ってる概念で理解する</div>
+        </div>
+      </div>
+      <table class="compare">
+        <thead><tr><th>役割</th><th>Ruby / Rails</th><th>Node.js 周辺</th></tr></thead>
+        <tbody>
+          <tr><td>実行環境</td><td>Ruby</td><td>Node.js</td></tr>
+          <tr><td>バージョン管理</td><td>rbenv / rvm</td><td>nvm / fnm / volta</td></tr>
+          <tr><td>パッケージ管理</td><td>Bundler</td><td>npm / pnpm / yarn</td></tr>
+          <tr><td>パッケージ一覧</td><td>Gemfile</td><td>package.json</td></tr>
+          <tr><td>バージョン固定</td><td>Gemfile.lock</td><td>package-lock.json / pnpm-lock.yaml / yarn.lock</td></tr>
+          <tr><td>パッケージ置き場</td><td>~/.gem/ (共通)</td><td>./node_modules/ (プロジェクト毎)</td></tr>
+          <tr><td>コマンド実行</td><td>bundle exec</td><td>npx</td></tr>
+          <tr><td>タスク実行</td><td>rake / rails</td><td>npm run / pnpm / yarn</td></tr>
+          <tr><td>パッケージ公開先</td><td>RubyGems</td><td>npmjs.com</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card green">
+      <div class="card-header">
+        <div class="card-icon">🤔</div>
+        <div class="card-title-area">
+          <h2>Rubyと違うポイント</h2>
+          <div class="mono">ハマりやすい差異</div>
+        </div>
+      </div>
+      <p>Rubyと決定的に違うのが<strong>node_modulesの場所</strong>。Rubyのgemは<span class="ic">~/.gem/</span>などシステム共通の場所に入るが、Node.jsはプロジェクトごとにnode_modulesフォルダが作られる。</p>
+      <div class="code"><span class="comment"># Ruby: gemはシステム共通の場所に</span>
+~/.gem/ruby/3.2.0/gems/rails-7.1.0/
+
+<span class="comment"># Node: node_modulesはプロジェクトの中に</span>
+./my-project/node_modules/react/
+./other-project/node_modules/react/  <span class="comment">← 別々に存在！</span></div>
+      <p>だからnode_modulesは重くなりがち。pnpmはこれを解決するために、実ファイルは一箇所に保存してリンクで参照する仕組みにしている。</p>
+    </div>
+
+  </div>
+
+  <!-- QUIZ -->
+  <div class="section" id="section-quiz">
+
+    <div class="card yellow" style="margin-bottom:8px;">
+      <div class="card-header" style="margin-bottom:0;">
+        <div class="card-icon">🧠</div>
+        <div class="card-title-area">
+          <h2>理解度チェック</h2>
+          <div class="mono">全 7 問</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="quiz-container"></div>
+
+    <div id="quiz-result" style="display:none;" class="card green">
+      <div class="card-header">
+        <div class="card-icon">🎉</div>
+        <div class="card-title-area">
+          <h2 id="quiz-score-text"></h2>
+          <div class="mono">お疲れ様でした</div>
+        </div>
+      </div>
+      <p id="quiz-msg"></p>
+    </div>
+
+  </div>
+
+  <footer>Node.js Ecosystem Guide — JavaScript周辺を全部わかる</footer>
+</div>
+
+<script>
+(function() {
+  // ===== NAVIGATION =====
+  function showSection(id, btn) {
+    document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+    document.querySelectorAll('.nav button').forEach(function(b) { b.classList.remove('active'); });
+    var sec = document.getElementById('section-' + id);
+    if (sec) sec.classList.add('active');
+    if (btn) btn.classList.add('active');
+  }
+
+  document.querySelectorAll('.nav button[data-section]').forEach(function(btn) {
+    btn.addEventListener('click', function() { showSection(btn.dataset.section, btn); });
+  });
+
+  // ===== QUIZ =====
+  var questions = [
+    {
+      q: "Node.jsとは何ですか？",
+      options: ["JavaScriptのフレームワーク", "ブラウザの外でJavaScriptを動かすランタイム環境", "パッケージ管理ツール", "バージョン管理ツール"],
+      correct: 1,
+      feedback: "正解！Node.jsはJavaScriptのランタイム（実行環境）。ブラウザ外でJSを動かせるようにしたもので、フレームワークではありません。"
+    },
+    {
+      q: "nvmの役割は？",
+      options: ["npmのバージョンを管理する", "node_modulesを管理する", "Node.js自体のバージョンを管理・切り替える", "JavaScriptのパッケージをインストールする"],
+      correct: 2,
+      feedback: "正解！nvmはNode Version Managerの略で、Node.js本体のバージョンを管理するツール。Rubyのrbenvやrvmと同じ概念です。"
+    },
+    {
+      q: "pnpmがnpmより優れている主な点は？",
+      options: ["コマンド体系がまったく違って学習が必要", "ディスクの使用量が少なく、インストールが速い", "Node.jsが不要で動く", "package.jsonを使わない"],
+      correct: 1,
+      feedback: "正解！pnpmはハードリンクを使って同じパッケージを複数プロジェクトで共有するため、ディスク節約と高速化を実現しています。"
+    },
+    {
+      q: "yarnが登場した背景は？",
+      options: ["Node.jsをブラウザで動かすため", "当時のnpmが遅くて不安定だったため", "GitHubが開発したツールだから", "Rubyのbundlerを置き換えるため"],
+      correct: 1,
+      feedback: "正解！yarnはFacebookが2016年に開発。当時のnpmの速度・信頼性の問題を解決するために登場しました。今はnpmも改善されpnpmも台頭しています。"
+    },
+    {
+      q: "node_modulesをgitにコミットしないのはなぜ？",
+      options: ["容量が大きすぎるし、package.jsonとlock fileから再現できるから", "セキュリティ上の理由でgitが禁止しているから", "node_modulesはプロジェクトの一部ではないから", "npmが自動的に除外するから"],
+      correct: 0,
+      feedback: "正解！node_modulesは数百MBになることも多く、package.jsonとlock fileさえあれば npm install で完全再現できます。だから.gitignoreに入れるのがルール。"
+    },
+    {
+      q: "Railsの「bundle install」に最も近いNode.jsのコマンドは？",
+      options: ["npm run dev", "npx create-react-app", "npm install", "nvm use"],
+      correct: 2,
+      feedback: "正解！bundle installがGemfileを読んでgemをインストールするように、npm installはpackage.jsonを読んでパッケージをnode_modulesにインストールします。"
+    },
+    {
+      q: "package-lock.jsonの役割は？",
+      options: ["パッケージをロック（削除できなく）するファイル", "インストールしたパッケージの正確なバージョンを固定するファイル", "node_modulesをバックアップするファイル", "npmにログインするための認証ファイル"],
+      correct: 1,
+      feedback: "正解！Gemfile.lockと同じ役割。package.jsonではゆるく書いても、lock fileには正確なバージョンが記録されます。これがあることで環境の差異が防げます。"
+    }
+  ];
+
+  var answers = {};
+
+  function buildQuiz() {
+    var container = document.getElementById('quiz-container');
+    questions.forEach(function(q, qi) {
+      var div = document.createElement('div');
+      div.className = 'quiz-q';
+      var optsHtml = q.options.map(function(o, oi) {
+        return '<button class="quiz-option" data-qi="' + qi + '" data-oi="' + oi + '">' + o + '</button>';
+      }).join('');
+      div.innerHTML = '<div class="question">Q' + (qi+1) + '. ' + q.q + '</div>'
+        + '<div class="quiz-options">' + optsHtml + '</div>'
+        + '<div class="quiz-feedback" id="feedback-' + qi + '"></div>';
+      container.appendChild(div);
+    });
+  }
+
+  function answer(qi, oi) {
+    if (answers[qi] !== undefined) return;
+    answers[qi] = oi;
+    var q = questions[qi];
+    var buttons = document.querySelectorAll('[data-qi="' + qi + '"]');
+    buttons.forEach(function(b) { b.style.pointerEvents = 'none'; });
+    var selected = document.querySelector('[data-qi="' + qi + '"][data-oi="' + oi + '"]');
+    var correctBtn = document.querySelector('[data-qi="' + qi + '"][data-oi="' + q.correct + '"]');
+    var feedback = document.getElementById('feedback-' + qi);
+    if (oi === q.correct) {
+      selected.classList.add('correct');
+      feedback.textContent = '✅ ' + q.feedback;
+      feedback.className = 'quiz-feedback show correct';
+    } else {
+      selected.classList.add('wrong');
+      if (correctBtn) correctBtn.classList.add('reveal-correct');
+      feedback.textContent = '❌ 不正解。正解は「' + q.options[q.correct] + '」。' + q.feedback;
+      feedback.className = 'quiz-feedback show wrong';
+    }
+    if (Object.keys(answers).length === questions.length) {
+      setTimeout(showResult, 500);
+    }
+  }
+
+  function showResult() {
+    var correct = 0;
+    Object.keys(answers).forEach(function(qi) { if (questions[qi].correct === answers[qi]) correct++; });
+    var total = questions.length;
+    var result = document.getElementById('quiz-result');
+    result.style.display = 'block';
+    document.getElementById('quiz-score-text').textContent = correct + ' / ' + total + ' 正解！';
+    var msgs = ['復習が必要かも。もう一度読み直してみよう！', 'まあまあ！あと少し。', 'いい感じ！基本は理解できている。', 'ほぼ完璧！', '満点！完全に理解している👏'];
+    var idx = Math.floor((correct / total) * (msgs.length - 0.01));
+    document.getElementById('quiz-msg').textContent = msgs[idx];
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  buildQuiz();
+
+  document.getElementById('quiz-container').addEventListener('click', function(e) {
+    var btn = e.target.closest('.quiz-option');
+    if (!btn) return;
+    answer(Number(btn.dataset.qi), Number(btn.dataset.oi));
+  });
+
+})();
+</script>
+</body>
+</html>
